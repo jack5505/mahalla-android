@@ -36,7 +36,7 @@ class InlineFailureTest {
 
     @Test
     fun `shows the default failure text`() {
-        setContent(failure = ApiFailure(ApiError.NoConnection), onRetry = {})
+        setContent(failure = ApiFailure(ApiError.NoConnection), onRetry = null)
 
         compose.onNodeWithText(noConnectionLabel).assertExists()
     }
