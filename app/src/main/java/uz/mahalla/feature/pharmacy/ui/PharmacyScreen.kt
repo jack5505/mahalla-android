@@ -34,6 +34,7 @@ import uz.mahalla.core.format.MoneyFormatter
 import uz.mahalla.core.result.ApiFailure
 import uz.mahalla.core.ui.components.ButtonState
 import uz.mahalla.core.ui.components.EmptyState
+import uz.mahalla.core.ui.components.InlineFailure
 import uz.mahalla.core.ui.components.ListSkeleton
 import uz.mahalla.core.ui.components.LoadMoreAuto
 import uz.mahalla.core.ui.components.MahallaBadge
@@ -42,7 +43,6 @@ import uz.mahalla.core.ui.components.MahallaButton
 import uz.mahalla.core.ui.components.MahallaButtonVariant
 import uz.mahalla.core.ui.components.MahallaCard
 import uz.mahalla.core.ui.components.MahallaDialog
-import uz.mahalla.core.ui.components.MahallaErrorDetails
 import uz.mahalla.core.ui.components.MahallaIconButton
 import uz.mahalla.core.ui.components.MahallaPullToRefresh
 import uz.mahalla.core.ui.components.MahallaSearchField
@@ -53,7 +53,6 @@ import uz.mahalla.core.ui.components.MahallaTopBar
 import uz.mahalla.core.ui.preview.PreviewSurface
 import uz.mahalla.core.ui.preview.ThemeLanguagePreviews
 import uz.mahalla.core.ui.state.ScreenState
-import uz.mahalla.core.ui.userMessage
 import uz.mahalla.feature.pharmacy.domain.PharmacyProduct
 import uz.mahalla.feature.pharmacy.domain.ProductStock
 import uz.mahalla.ui.theme.LocalMahallaColors
@@ -561,38 +560,6 @@ private fun StockEditSheet(
                 loading = form.submitting,
             ),
         )
-    }
-}
-
-/**
- * Отказ внутри экрана: текст сервера, подробности и — если есть чем — повтор
- * (issue #34). `ApiErrorState` здесь не годится: он несёт собственную
- * прокрутку, а живёт этот блок внутри `LazyColumn`.
- */
-@Composable
-private fun InlineFailure(
-    failure: ApiFailure,
-    modifier: Modifier = Modifier,
-    onRetry: (() -> Unit)? = null,
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Spacing.item),
-    ) {
-        Text(
-            text = failure.userMessage(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-        )
-        failure.server?.let { MahallaErrorDetails(server = it) }
-        if (onRetry != null) {
-            MahallaButton(
-                text = stringResource(R.string.action_retry),
-                onClick = onRetry,
-                variant = MahallaButtonVariant.Secondary,
-                fillWidth = false,
-            )
-        }
     }
 }
 

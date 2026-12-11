@@ -4,13 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,11 +24,9 @@ import uz.mahalla.core.format.TextJoiner
 import uz.mahalla.core.result.ApiError
 import uz.mahalla.core.result.ApiFailure
 import uz.mahalla.core.ui.components.EmptyState
+import uz.mahalla.core.ui.components.InlineFailure
 import uz.mahalla.core.ui.components.ListSkeleton
 import uz.mahalla.core.ui.components.LoadMoreButton
-import uz.mahalla.core.ui.components.MahallaButton
-import uz.mahalla.core.ui.components.MahallaButtonVariant
-import uz.mahalla.core.ui.components.MahallaErrorDetails
 import uz.mahalla.core.ui.components.MahallaPullToRefresh
 import uz.mahalla.core.ui.components.MahallaSegmentedControl
 import uz.mahalla.core.ui.components.MahallaTopBar
@@ -40,7 +35,6 @@ import uz.mahalla.core.ui.components.OrderCardUi
 import uz.mahalla.core.ui.preview.PreviewSurface
 import uz.mahalla.core.ui.preview.ThemeLanguagePreviews
 import uz.mahalla.core.ui.state.ScreenState
-import uz.mahalla.core.ui.userMessage
 import uz.mahalla.feature.activity.domain.Activity
 import uz.mahalla.feature.activity.domain.ActivityFilter
 import uz.mahalla.feature.activity.domain.ActivityKind
@@ -182,7 +176,6 @@ private fun LazyListScope.activityItems(
         // попадает — он живёт отметками разделов над списком.
         is ScreenState.Error -> item(key = "error") {
             InlineFailure(
-                message = items.failure.userMessage(),
                 failure = items.failure,
                 onRetry = { onEvent(ActivityEvent.Retry) },
             )
@@ -301,37 +294,6 @@ private fun SourceFailure(
         onRetry = onRetry,
         modifier = modifier,
     )
-}
-
-/**
- * Отказ внутри списка: причина, подробности ответа сервера (issue #34) и
- * повтор. `ApiErrorState` здесь не годится — он прокручивается сам
- * (см. [activityItems]).
- */
-@Composable
-private fun InlineFailure(
-    message: String,
-    failure: ApiFailure,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Spacing.item),
-    ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-        )
-        failure.server?.let { MahallaErrorDetails(server = it) }
-        MahallaButton(
-            text = stringResource(R.string.action_retry),
-            onClick = onRetry,
-            variant = MahallaButtonVariant.Secondary,
-            fillWidth = false,
-        )
-    }
 }
 
 private fun ActivityFilter.labelRes(): Int = when (this) {

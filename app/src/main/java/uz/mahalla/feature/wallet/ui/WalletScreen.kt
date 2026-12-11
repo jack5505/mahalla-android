@@ -34,14 +34,13 @@ import uz.mahalla.R
 import uz.mahalla.core.format.DateTimeFormatters
 import uz.mahalla.core.format.MoneyFormatter
 import uz.mahalla.core.ui.components.CardSkeleton
+import uz.mahalla.core.ui.components.InlineFailure
 import uz.mahalla.core.ui.components.ListSkeleton
 import uz.mahalla.core.ui.components.LoadMoreAuto
 import uz.mahalla.core.ui.components.MahallaBadge
 import uz.mahalla.core.ui.components.MahallaButton
-import uz.mahalla.core.ui.components.MahallaButtonVariant
 import uz.mahalla.core.ui.components.MahallaCard
 import uz.mahalla.core.ui.components.MahallaDivider
-import uz.mahalla.core.ui.components.MahallaErrorDetails
 import uz.mahalla.core.ui.components.MahallaPullToRefresh
 import uz.mahalla.core.ui.components.MahallaSegmentedControl
 import uz.mahalla.core.ui.components.MahallaTone
@@ -49,7 +48,6 @@ import uz.mahalla.core.ui.components.MahallaTopBar
 import uz.mahalla.core.ui.preview.PreviewSurface
 import uz.mahalla.core.ui.preview.ThemeLanguagePreviews
 import uz.mahalla.core.ui.state.ScreenState
-import uz.mahalla.core.ui.userMessage
 import uz.mahalla.core.result.ApiFailure
 import uz.mahalla.feature.subscription.domain.ChargeProvider
 import uz.mahalla.feature.subscription.domain.ChargeStatus
@@ -691,35 +689,6 @@ private fun ChargeStatus.badgeRes(): Int? = when (this) {
     ChargeStatus.Cancelled -> R.string.wallet_payment_status_cancelled
     ChargeStatus.Refunded -> R.string.wallet_payment_status_refunded
     ChargeStatus.Paid, ChargeStatus.Unknown -> null
-}
-
-/**
- * Отказ внутри списка: текст сервера, подробности и повтор. `ApiErrorState`
- * здесь не годится — он прокручивается сам (см. [historyItems]).
- */
-@Composable
-private fun InlineFailure(
-    failure: ApiFailure,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Spacing.item),
-    ) {
-        Text(
-            text = failure.userMessage(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-        )
-        failure.server?.let { MahallaErrorDetails(server = it) }
-        MahallaButton(
-            text = stringResource(R.string.action_retry),
-            onClick = onRetry,
-            variant = MahallaButtonVariant.Secondary,
-            fillWidth = false,
-        )
-    }
 }
 
 private const val HISTORY_SKELETONS = 3
