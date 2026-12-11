@@ -162,9 +162,17 @@ internal fun SessionExpiryEffect(
  * (человек прошёл все гейты), она разбирается тем же `handleDeepLink`, что и
  * `onNewIntent`.
  *
- * `consumed` нужен, чтобы не повторять разбор на каждой смене назначения
+ * `handledLink` нужен, чтобы не повторять разбор на каждой смене назначения
  * после гейта — иначе, например, уход на нижний таб с главной снова навёл бы
- * на ссылку из уже открытого один раз пуша.
+ * на ссылку из уже открытого один раз пуша. Хранит именно последнюю
+ * *разобранную* ссылку, а не булев флаг «было хоть что-то» — `onNewIntent`
+ * (issue #442) может положить сюда новую ссылку и после того, как предыдущая
+ * уже открылась: человек, например, вышел на `BackendUrlRoute` сменить сервер
+ * из профиля (он вне `MainGraph`, `isBeforeMain()` снова `true`) или вернулся
+ * на `WelcomeRoute` по истёкшей сессии, и ему пришёл второй пуш. Булев флаг
+ * тогда отбивал бы любую ссылку навсегда после первой; сверка по ссылке на
+ * сам `Intent` считает отложенной только ту, что ещё не уходила в
+ * `handleDeepLink`, сколько бы раз [pendingDeepLink] ни обновился заново.
  */
 @Composable
 internal fun DeferredDeepLinkEffect(
@@ -172,13 +180,13 @@ internal fun DeferredDeepLinkEffect(
     pendingDeepLink: Intent?,
 ) {
     if (pendingDeepLink == null) return
-    var consumed by remember { mutableStateOf(false) }
-    if (consumed) return
+    var handledLink by remember { mutableStateOf<Intent?>(null) }
+    if (handledLink === pendingDeepLink) return
     val currentEntry by navController.currentBackStackEntryAsState()
-    LaunchedEffect(currentEntry) {
+    LaunchedEffect(currentEntry, pendingDeepLink) {
         val destination = currentEntry?.destination ?: return@LaunchedEffect
         if (destination.isBeforeMain()) return@LaunchedEffect
-        consumed = true
+        handledLink = pendingDeepLink
         navController.handleDeepLink(pendingDeepLink)
     }
 }
@@ -186,15 +194,54 @@ internal fun DeferredDeepLinkEffect(
 /**
  * Назначение ещё не внутри основного графа — гейт, онбординг или вход.
  *
- * Держится на негласном правиле: каждый выход из гейта/онбординга ведёт
- * прямиком в `MainGraph` (`afterBackendUrl`/`afterUpdate`/`finishOnboarding`)
- * — ни один не приземляется сперва на маршрут вне обоих графов (вроде
- * `RoleRoute` или `NotificationsRoute`). Если у выхода появится такой
- * промежуточный экран, отложенная ссылка зависнет здесь навсегда: `hierarchy`
- * до `MainGraph` не доберётся, а других способов проверить «гейт пройден» нет.
+ * Гейты (`BackendUrlRoute`/`UpdateRoute`) проверяются по самому назначению, а
+ * не по `hierarchy`: оба объявлены вне обоих графов и достижимы не только со
+ * старта — `BackendUrlRoute` открывается ещё и из профиля (issue #26), уже
+ * после входа. `OnboardingGraph` — по иерархии, чтобы ловить и его вложенные
+ * шаги (PIN, биометрия, гео).
+ *
+ * Было (issue #442, проверка по `MainGraph` в `hierarchy`) — неверно для
+ * `onNewIntent`: экраны-детали вроде `PlaceRoute`, `NotificationsRoute`,
+ * `OrderStatusRoute` объявлены в `MahallaNavHost` вне `MainGraph`, рядом с
+ * гейтами, и такая проверка считала бы «до входа» их все — любой следующий
+ * пуш на таком экране откладывался бы вместо немедленного перехода.
+ *
+ * Не `private`: тем же правилом подчиняется тёплый старт по пушу
+ * (`MainActivity.onNewIntent`, issue #442) — он живёт в другом пакете.
  */
-private fun NavDestination.isBeforeMain(): Boolean =
-    hierarchy.none { it.hasRoute(MainGraph::class) }
+internal fun NavDestination.isBeforeMain(): Boolean =
+    hasRoute(BackendUrlRoute::class) ||
+        hasRoute(UpdateRoute::class) ||
+        hierarchy.any { it.hasRoute(OnboardingGraph::class) }
+
+/**
+ * Нажатие на пуш при запущенном приложении (`MainActivity.onNewIntent`,
+ * issue #442).
+ *
+ * После гейта и входа (внутри `MainGraph` и на любом экране-детали вне него)
+ * ссылка разбирается сразу, как и раньше (single Activity, `onNewIntent`
+ * приходит вместо пересоздания). До гейта или входа — так же, как холодный
+ * старт (issue #160, #343): без отсрочки `handleDeepLink` ушёл бы поверх
+ * текущего экрана, вытеснив обязательное обновление или обойдя PIN.
+ * [onDefer] кладёт ссылку туда же, откуда её потом заберёт
+ * [DeferredDeepLinkEffect] — второго механизма ожидания не заводим. Если там
+ * уже лежит другая отложенная ссылка, [onDefer] её перезатирает: побеждает
+ * последняя нажатая.
+ *
+ * @return `true`, если ссылка была разобрана прямо сейчас (как и
+ * `NavHostController.handleDeepLink`); `false`, если она отложена.
+ */
+internal fun NavHostController.handleNewIntentDeepLink(
+    intent: Intent,
+    onDefer: (Intent) -> Unit,
+): Boolean {
+    val destination = currentDestination
+    if (destination != null && destination.isBeforeMain()) {
+        onDefer(Intent(intent))
+        return false
+    }
+    return handleDeepLink(intent)
+}
 
 /**
  * Таб считается выбранным, если маршрут есть в иерархии текущего назначения:
