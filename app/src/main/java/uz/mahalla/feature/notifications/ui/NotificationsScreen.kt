@@ -36,19 +36,16 @@ import uz.mahalla.R
 import uz.mahalla.core.format.DateTimeFormatters
 import uz.mahalla.core.result.ApiFailure
 import uz.mahalla.core.ui.components.EmptyState
+import uz.mahalla.core.ui.components.InlineFailure
 import uz.mahalla.core.ui.components.ListSkeleton
 import uz.mahalla.core.ui.components.LoadMoreAuto
-import uz.mahalla.core.ui.components.MahallaButton
-import uz.mahalla.core.ui.components.MahallaButtonVariant
 import uz.mahalla.core.ui.components.MahallaCard
-import uz.mahalla.core.ui.components.MahallaErrorDetails
 import uz.mahalla.core.ui.components.MahallaIconButton
 import uz.mahalla.core.ui.components.MahallaPullToRefresh
 import uz.mahalla.core.ui.components.MahallaTopBar
 import uz.mahalla.core.ui.preview.PreviewSurface
 import uz.mahalla.core.ui.preview.ThemeLanguagePreviews
 import uz.mahalla.core.ui.state.ScreenState
-import uz.mahalla.core.ui.userMessage
 import uz.mahalla.feature.notifications.domain.AppNotification
 import uz.mahalla.feature.notifications.domain.NotificationType
 import uz.mahalla.feature.notifications.domain.isTappable
@@ -296,35 +293,6 @@ private fun UnreadDot(modifier: Modifier = Modifier) {
             .clip(CircleShape)
             .background(LocalMahallaColors.current.accent),
     )
-}
-
-/**
- * Отказ внутри списка: текст сервера, подробности и повтор. `ApiErrorState`
- * здесь не годится — он прокручивается сам (см. [notificationItems]).
- */
-@Composable
-private fun InlineFailure(
-    failure: ApiFailure,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Spacing.item),
-    ) {
-        Text(
-            text = failure.userMessage(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-        )
-        failure.server?.let { MahallaErrorDetails(server = it) }
-        MahallaButton(
-            text = stringResource(R.string.action_retry),
-            onClick = onRetry,
-            variant = MahallaButtonVariant.Secondary,
-            fillWidth = false,
-        )
-    }
 }
 
 private const val LIST_SKELETONS = 4

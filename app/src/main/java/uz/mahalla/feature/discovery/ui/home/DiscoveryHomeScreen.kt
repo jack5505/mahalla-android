@@ -28,11 +28,9 @@ import uz.mahalla.R
 import uz.mahalla.core.format.DateTimeFormatters
 import uz.mahalla.core.result.ApiFailure
 import uz.mahalla.core.ui.components.EmptyState
+import uz.mahalla.core.ui.components.InlineFailure
 import uz.mahalla.core.ui.components.ListSkeleton
-import uz.mahalla.core.ui.components.MahallaButton
-import uz.mahalla.core.ui.components.MahallaButtonVariant
 import uz.mahalla.core.ui.components.MahallaDivider
-import uz.mahalla.core.ui.components.MahallaErrorDetails
 import uz.mahalla.core.ui.components.MahallaListItem
 import uz.mahalla.core.ui.components.MahallaPullToRefresh
 import uz.mahalla.core.ui.components.MahallaTopBar
@@ -40,7 +38,6 @@ import uz.mahalla.core.ui.components.PlaceCard
 import uz.mahalla.core.ui.components.SectionHeader
 import uz.mahalla.core.ui.state.ScreenState
 import uz.mahalla.core.ui.text.fullLabelRes
-import uz.mahalla.core.ui.userMessage
 import uz.mahalla.feature.discovery.domain.Place
 import uz.mahalla.feature.discovery.domain.PlaceCategory
 import uz.mahalla.feature.discovery.ui.CategoryGrid
@@ -268,37 +265,6 @@ private fun LazyListScope.promotionSection(
         PromotionCard(
             promotion = promotion,
             onClick = { onEvent(DiscoveryHomeEvent.PromotionClicked(promotion.id)) },
-        )
-    }
-}
-
-/**
- * Отказ каталога внутри списка: текст сервера, подробности и повтор
- * (issue #34). `ApiErrorState` здесь не годится — он прокручивается сам
- * (см. [catalog]). Такой же блок есть у уведомлений и кошелька; свести их в
- * один компонент кита — отдельная уборка, не входившая в issue #104.
- */
-@Composable
-private fun InlineFailure(
-    failure: ApiFailure,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Spacing.item),
-    ) {
-        Text(
-            text = failure.userMessage(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-        )
-        failure.server?.let { MahallaErrorDetails(server = it) }
-        MahallaButton(
-            text = stringResource(R.string.action_retry),
-            onClick = onRetry,
-            variant = MahallaButtonVariant.Secondary,
-            fillWidth = false,
         )
     }
 }
