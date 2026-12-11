@@ -1,6 +1,7 @@
 package uz.mahalla.feature.notifications.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -97,6 +98,22 @@ class NotificationCategoryTest {
         assertEquals(
             listOf("orders", "queue", "bookings", "payments", "marketing", "other"),
             ids,
+        )
+    }
+
+    /**
+     * Скоуп релиза (issue #333, #443): без кошелька и подписок «Платежи» —
+     * настройка функции, которой нет, и флаг зашит в defaultConfig как
+     * `false` в этой сборке (как и у `BottomNavItem.visible`), поэтому
+     * `visible` ловит случайный возврат `Payments` в список, а не
+     * подтверждает константу самим собой.
+     */
+    @Test
+    fun `payments category is hidden while payments are out of release scope`() {
+        assertFalse(NotificationCategory.Payments in NotificationCategory.visible)
+        assertEquals(
+            NotificationCategory.entries - NotificationCategory.Payments,
+            NotificationCategory.visible,
         )
     }
 }

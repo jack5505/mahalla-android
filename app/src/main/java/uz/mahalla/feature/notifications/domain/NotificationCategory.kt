@@ -1,5 +1,7 @@
 package uz.mahalla.feature.notifications.domain
 
+import uz.mahalla.BuildConfig
+
 /**
  * Категория уведомления — она же канал Android (эпик 11).
  *
@@ -40,6 +42,17 @@ enum class NotificationCategory(val id: String) {
     ;
 
     companion object {
+
+        /**
+         * Категории, видимые в этой сборке — экран настроек и
+         * `NotificationChannels.ensureAll()` берут список отсюда, а не из
+         * [entries] (issue #443). Скоуп релиза (issue #333): без кошелька и
+         * подписок «Платежи» — настройка функции, которой в приложении нет,
+         * и системный канал, которому неоткуда получить уведомление. Тот же
+         * паттерн, что `BottomNavItem.visible` для таба «Кошелёк».
+         */
+        val visible: List<NotificationCategory>
+            get() = entries.filter { it != Payments || BuildConfig.PAYMENTS_ENABLED }
 
         /**
          * Чистая функция: маппинг проверяется без Android и без Firebase.

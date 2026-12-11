@@ -71,10 +71,15 @@ class NotificationChannels @Inject constructor(
     /**
      * Завести все каналы разом. Одним вызовом, а не шестью: каждый — поход
      * через binder в системный сервис, а зовётся это со старта приложения.
+     *
+     * Каналы — только для [NotificationCategory.visible] (issue #443): канал
+     * «Платежи» без кошелька и подписок в сборке не получит ни одного
+     * уведомления, а в системных настройках приложения остаётся переключатель
+     * для функции, которой нет.
      */
     suspend fun ensureAll() {
         val localized = localizedContext()
-        val channels = NotificationCategory.entries.map { it.toChannel(localized) }
+        val channels = NotificationCategory.visible.map { it.toChannel(localized) }
         withContext(Dispatchers.IO) { manager.createNotificationChannels(channels) }
     }
 
