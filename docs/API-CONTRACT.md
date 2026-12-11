@@ -609,7 +609,10 @@ GET /api/v1/categories        (без JWT и без X-Geo-*; Cache-Control: max-
 `NEW|ACCEPTED|PREPARING|READY|IN_DELIVERY|DELIVERED|CANCELLED|REFUNDED`) —
 заводить второе перечисление под вертикаль не пришлось. `fulfillment`
 (`PICKUP|DELIVERY|DINE_IN`) и `paymentMethod` (`CASH|WALLET`) — те же
-значения, что и у `FoodOrderResponse`. Строка заказа (`FashionOrderItemResponse`)
+значения, что и у `FoodOrderResponse`. Это перечисление бэкенда, оно не
+менялось: в ответе `WALLET` ещё встречается у старых заказов, оплаченных им
+до issue #334. Что сейчас отправляет клиент при оформлении — см. оговорку
+ниже и раздел «WalletApi». Строка заказа (`FashionOrderItemResponse`)
 устроена иначе: `variantId`/`colorName`/`size` вместо `itemId`/`itemName` —
 клиент собирает имя строки из трёх полей.
 
@@ -639,6 +642,11 @@ GET /api/v1/categories        (без JWT и без X-Geo-*; Cache-Control: max-
 заказа сервер берёт из серверной корзины `fashion/cart*`, которую клиент уже
 ведёт). Клиент отправляет `FashionPlaceOrderRequestDto` (`storeId`,
 `fulfillment`, `paymentMethod`, `deliveryAddress`).
+
+**`paymentMethod` сейчас всегда `CASH` (issue #334).** Бэкенд по-прежнему
+принимает `CASH|WALLET` — контракт не менялся; но выбрать `Wallet` в
+оформлении негде (`FashionOrderRepository`, как и `OrderRepository` «Еды»),
+поэтому в запросе уходит только `CASH`. Подробнее — в «WalletApi» ниже.
 
 Схема допускает ещё `deliveryLat`/`deliveryLng` — клиент их **сознательно не
 шлёт**: на экране оформления нет выбора точки на карте, а угаданные
@@ -1393,6 +1401,16 @@ DTO→домен, но в интерфейсе не показан: задача
 Клиентская часть 8.3 (эпик #12) — вокруг этого запроса: проверка «доступно»
 из `GET wallet`, подтверждение PIN/биометрией и один запрос на одно
 подтверждение (`feature/wallet/ui/pay/WalletPaymentFlow`).
+
+**На релизе эта часть есть в коде, но выключена и не вызывается (issue
+#333, `BuildConfig.PAYMENTS_ENABLED = false`).** Выбора `Wallet` в чекауте
+«Еды» и «Одежды» нет (issue #334, см. оговорку у `paymentMethod` выше) —
+`PaymentConfirmSheet` и `WalletPaymentFlow` не открываются ни оттуда, ни из
+подписки: таб «Кошелёк» скрыт из нижней навигации (`BottomNavItem`), маршрут
+подписки не зарегистрирован в `MahallaNavHost` и в `AndroidManifest`
+(host `subscription` намеренно убран из deep links). Флаг и связанные с ним
+тесты (`assertFalse(BuildConfig.PAYMENTS_ENABLED)`) появились в PR #394; при
+возврате платежей смотреть туда.
 
 **Вкладка «Платежи» (issue #184) — не отсюда.** `WalletApi.transactions`
 отдаёт движения по счёту (пополнение/списание, без провайдера и причины
