@@ -114,7 +114,7 @@ fun NotificationSettingsContentScreen(
 
             SectionHeader(title = stringResource(R.string.notification_settings_categories))
             MahallaCard {
-                NotificationCategory.entries.forEach { category ->
+                NotificationCategory.visible.forEach { category ->
                     MahallaSwitchRow(
                         title = stringResource(category.titleRes()),
                         checked = state.settings.isEnabled(category),
