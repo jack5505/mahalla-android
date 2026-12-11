@@ -153,6 +153,35 @@ class DeferredDeepLinkEffectTest {
         assertRoute<PlaceRoute>()
     }
 
+    /**
+     * Регрессия авто-ревью PR #446 (issue #442): `PlaceRoute`, как и
+     * большинство экранов-деталей в настоящем графе, объявлен вне
+     * `MainGraph` — проверка «`MainGraph` есть в hierarchy» считала бы его
+     * «до входа» и откладывала бы пуш, хотя человек давно за гейтом.
+     */
+    @Test
+    fun `onNewIntent on a detail screen outside MainGraph navigates immediately`() {
+        lateinit var deferredState: MutableState<Intent?>
+        setContent(startDestination = MainGraph, pendingDeepLink = null) { deferredState = it }
+
+        navigate(PlaceRoute("1"))
+        assertRoute<PlaceRoute>()
+
+        compose.runOnIdle {
+            val handled = navController.handleNewIntentDeepLink(placeDeepLink("42")) {
+                deferredState.value = it
+            }
+            assertTrue("ссылка на экране-детали должна разбираться сразу", handled)
+        }
+        compose.waitForIdle()
+
+        assertRoute<PlaceRoute>()
+        val openedPlaceId = compose.runOnIdle {
+            navController.currentBackStackEntry?.toRoute<PlaceRoute>()?.placeId
+        }
+        assertEquals("42", openedPlaceId)
+    }
+
     /** Две ссылки подряд за гейтом (issue #442): побеждает последняя нажатая. */
     @Test
     fun `onNewIntent twice behind the gate keeps the last link`() {

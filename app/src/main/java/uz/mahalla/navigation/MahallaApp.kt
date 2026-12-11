@@ -194,27 +194,35 @@ internal fun DeferredDeepLinkEffect(
 /**
  * Назначение ещё не внутри основного графа — гейт, онбординг или вход.
  *
- * Держится на негласном правиле: каждый выход из гейта/онбординга ведёт
- * прямиком в `MainGraph` (`afterBackendUrl`/`afterUpdate`/`finishOnboarding`)
- * — ни один не приземляется сперва на маршрут вне обоих графов (вроде
- * `RoleRoute` или `NotificationsRoute`). Если у выхода появится такой
- * промежуточный экран, отложенная ссылка зависнет здесь навсегда: `hierarchy`
- * до `MainGraph` не доберётся, а других способов проверить «гейт пройден» нет.
+ * Гейты (`BackendUrlRoute`/`UpdateRoute`) проверяются по самому назначению, а
+ * не по `hierarchy`: оба объявлены вне обоих графов и достижимы не только со
+ * старта — `BackendUrlRoute` открывается ещё и из профиля (issue #26), уже
+ * после входа. `OnboardingGraph` — по иерархии, чтобы ловить и его вложенные
+ * шаги (PIN, биометрия, гео).
+ *
+ * Было (issue #442, проверка по `MainGraph` в `hierarchy`) — неверно для
+ * `onNewIntent`: экраны-детали вроде `PlaceRoute`, `NotificationsRoute`,
+ * `OrderStatusRoute` объявлены в `MahallaNavHost` вне `MainGraph`, рядом с
+ * гейтами, и такая проверка считала бы «до входа» их все — любой следующий
+ * пуш на таком экране откладывался бы вместо немедленного перехода.
  *
  * Не `private`: тем же правилом подчиняется тёплый старт по пушу
  * (`MainActivity.onNewIntent`, issue #442) — он живёт в другом пакете.
  */
 internal fun NavDestination.isBeforeMain(): Boolean =
-    hierarchy.none { it.hasRoute(MainGraph::class) }
+    hasRoute(BackendUrlRoute::class) ||
+        hasRoute(UpdateRoute::class) ||
+        hierarchy.any { it.hasRoute(OnboardingGraph::class) }
 
 /**
  * Нажатие на пуш при запущенном приложении (`MainActivity.onNewIntent`,
  * issue #442).
  *
- * Внутри `MainGraph` ссылка разбирается сразу, как и раньше (single Activity,
- * `onNewIntent` приходит вместо пересоздания). До гейта или входа — так же,
- * как холодный старт (issue #160, #343): без отсрочки `handleDeepLink` ушёл
- * бы поверх текущего экрана, вытеснив обязательное обновление или обойдя PIN.
+ * После гейта и входа (внутри `MainGraph` и на любом экране-детали вне него)
+ * ссылка разбирается сразу, как и раньше (single Activity, `onNewIntent`
+ * приходит вместо пересоздания). До гейта или входа — так же, как холодный
+ * старт (issue #160, #343): без отсрочки `handleDeepLink` ушёл бы поверх
+ * текущего экрана, вытеснив обязательное обновление или обойдя PIN.
  * [onDefer] кладёт ссылку туда же, откуда её потом заберёт
  * [DeferredDeepLinkEffect] — второго механизма ожидания не заводим. Если там
  * уже лежит другая отложенная ссылка, [onDefer] её перезатирает: побеждает
