@@ -609,7 +609,10 @@ GET /api/v1/categories        (без JWT и без X-Geo-*; Cache-Control: max-
 `NEW|ACCEPTED|PREPARING|READY|IN_DELIVERY|DELIVERED|CANCELLED|REFUNDED`) —
 заводить второе перечисление под вертикаль не пришлось. `fulfillment`
 (`PICKUP|DELIVERY|DINE_IN`) и `paymentMethod` (`CASH|WALLET`) — те же
-значения, что и у `FoodOrderResponse`. Строка заказа (`FashionOrderItemResponse`)
+значения, что и у `FoodOrderResponse`. Это перечисление бэкенда, оно не
+менялось: в ответе `WALLET` ещё встречается у старых заказов, оплаченных им
+до issue #334. Что сейчас отправляет клиент при оформлении — см. оговорку
+ниже и раздел «WalletApi». Строка заказа (`FashionOrderItemResponse`)
 устроена иначе: `variantId`/`colorName`/`size` вместо `itemId`/`itemName` —
 клиент собирает имя строки из трёх полей.
 
@@ -639,6 +642,17 @@ GET /api/v1/categories        (без JWT и без X-Geo-*; Cache-Control: max-
 заказа сервер берёт из серверной корзины `fashion/cart*`, которую клиент уже
 ведёт). Клиент отправляет `FashionPlaceOrderRequestDto` (`storeId`,
 `fulfillment`, `paymentMethod`, `deliveryAddress`).
+
+**`paymentMethod` сейчас всегда `CASH` (issue #334).** В схеме перечисление
+`CASH|WALLET` осталось (в ответах `WALLET` бывает у старых заказов, см. выше),
+но на этом релизе бэкенд `WALLET` отклоняет — заказ падал бы с ошибкой сервера
+(`CHANGELOG.md`, issue #334; бэкенд-сторона — `jack5505/mahalla#275`). Поэтому
+выбор оплаты убран из обоих чекаутов целиком (не спрятан за флагом — его в
+коде для этого места нет): `CheckoutForm.payment` по умолчанию `Cash`
+(`Checkout.kt`), экран показывает одну неактивную карточку «Наличные», а
+`FashionOrderRepository`/`OrderRepository` «Еды» лишь передают это значение
+дальше (`form.payment.apiValue`) — выбора там нет и не было. Подробнее — в
+«WalletApi» ниже.
 
 Схема допускает ещё `deliveryLat`/`deliveryLng` — клиент их **сознательно не
 шлёт**: на экране оформления нет выбора точки на карте, а угаданные
@@ -1393,6 +1407,23 @@ DTO→домен, но в интерфейсе не показан: задача
 Клиентская часть 8.3 (эпик #12) — вокруг этого запроса: проверка «доступно»
 из `GET wallet`, подтверждение PIN/биометрией и один запрос на одно
 подтверждение (`feature/wallet/ui/pay/WalletPaymentFlow`).
+
+**На релизе эта часть есть в коде, но выключена и не вызывается (issue
+#333, `BuildConfig.PAYMENTS_ENABLED = false`).** Таб «Кошелёк» скрыт из
+нижней навигации (`BottomNavItem`), маршрут подписки не зарегистрирован в
+`MahallaNavHost` и в `AndroidManifest` (host `subscription` намеренно убран
+из deep links). Флаг и связанные с ним тесты
+(`assertFalse(BuildConfig.PAYMENTS_ENABLED)`) появились в PR #394 — он
+закрывает только эти два пути (таб и подписку).
+
+Выбора `Wallet` в чекауте «Еды» и «Одежды» этот флаг не касается: там выбор
+оплаты убран из кода совсем, а не спрятан за `PAYMENTS_ENABLED` (issue #334,
+PR #389, см. оговорку у `paymentMethod` выше) — `WalletRepository`,
+`WalletPaymentFlow` и `PaymentConfirmSheet` из `CheckoutViewModel`/
+`FashionCheckoutViewModel` удалены. Поэтому одного `PAYMENTS_ENABLED = true`
+недостаточно, чтобы вернуть оплату кошельком в оформлении: экраны и
+вьюмодели чекаута придётся восстанавливать отдельно, по диффу issue #334 /
+PR #389.
 
 **Вкладка «Платежи» (issue #184) — не отсюда.** `WalletApi.transactions`
 отдаёт движения по счёту (пополнение/списание, без провайдера и причины
