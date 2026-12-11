@@ -12,7 +12,9 @@ import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -34,6 +36,7 @@ import uz.mahalla.navigation.OnboardingGraph
 import uz.mahalla.navigation.PinRoute
 import uz.mahalla.navigation.UpdateRoute
 import uz.mahalla.navigation.WelcomeRoute
+import uz.mahalla.navigation.handleNewIntentDeepLink
 import uz.mahalla.ui.theme.MahallaTheme
 
 /**
@@ -64,6 +67,14 @@ class MainActivity : FragmentActivity() {
      * некому: композиция уже собрана.
      */
     private var navController: NavHostController? = null
+
+    /**
+     * Та же отложенная ссылка, что и на холодном старте (issue #160, #343),
+     * только пишет в неё [onNewIntent] (issue #442) — тёплый старт подчиняется
+     * тому же правилу «не обходить гейт и вход», а не заводит второй механизм
+     * ожидания.
+     */
+    private var pendingDeepLinkState: MutableState<Intent?>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -99,6 +110,10 @@ class MainActivity : FragmentActivity() {
                     if (gated) intent.data = null
                 }
             }
+            // Держит и стартовую ссылку, и те, что `onNewIntent` отложит
+            // позже (issue #442) — `remember` без ключей инициализирует её
+            // стартовым значением ровно один раз, дальше состояние живёт само.
+            val deepLinkState = remember { mutableStateOf(pendingDeepLink) }
             val locked by viewModel.locked.collectAsStateWithLifecycle()
             val controller = rememberNavController()
             // Ссылка держится только пока композиция жива: разобрать deep link
@@ -106,7 +121,11 @@ class MainActivity : FragmentActivity() {
             // того, как Activity ушла в фон.
             DisposableEffect(controller) {
                 navController = controller
-                onDispose { navController = null }
+                pendingDeepLinkState = deepLinkState
+                onDispose {
+                    navController = null
+                    pendingDeepLinkState = null
+                }
             }
             MahallaTheme(darkTheme = ready.settings.themeMode.isDark(isSystemInDarkTheme())) {
                 MahallaApp(
@@ -129,7 +148,7 @@ class MainActivity : FragmentActivity() {
                     // Сессия может умереть на любом экране (issue #138):
                     // уводить на вход умеет только корень.
                     sessionExpired = viewModel.sessionExpired,
-                    pendingDeepLink = pendingDeepLink,
+                    pendingDeepLink = deepLinkState.value,
                     // Вход уже пройден, а онбординг — нет: продолжаем с PIN,
                     // иначе пользователь получит второй платный SMS-код.
                     onboardingStartDestination = if (ready.resumeOnboardingAtPin) {
@@ -194,13 +213,18 @@ class MainActivity : FragmentActivity() {
      *
      * `setIntent` обязателен: без него `getIntent()` возвращал бы тот, с
      * которым Activity создавали, и пересозданная композиция ушла бы по старой
-     * ссылке. `handleDeepLink` отвечает `false`, если ссылки в графе нет, —
-     * тогда просто остаёмся на текущем экране, это лучше, чем упасть.
+     * ссылке. Разбор дальше решает [handleNewIntentDeepLink] — внутри
+     * `MainGraph` сразу (как раньше; `false` означает «ссылки в графе нет»,
+     * тогда просто остаёмся на текущем экране), до гейта или входа — ссылка
+     * откладывается тем же механизмом, что и холодный старт (issue #160,
+     * #343), а не разбирается поверх онбординга/входа (issue #442).
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        navController?.handleDeepLink(intent)
+        navController?.handleNewIntentDeepLink(intent) { deferred ->
+            pendingDeepLinkState?.value = deferred
+        }
     }
 
     /**
