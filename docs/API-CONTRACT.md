@@ -580,27 +580,32 @@ GET /api/v1/categories        (без JWT и без X-Geo-*; Cache-Control: max-
   с пустым `data` (старая версия приложения с зашитой плиткой не падает);
   `places/{id}` продолжает работать.
 
-## FashionApi ⚠️
+## FashionApi ⚠️ частично
 
-`app/src/main/java/uz/mahalla/feature/fashion/data/FashionApi.kt` — НЕ СВЕРЕН: писался по описанию задачи — проверить перед правкой.
+`app/src/main/java/uz/mahalla/feature/fashion/data/FashionApi.kt` — контракт
+снят со стенда (`/v3/api-docs` + прямые curl'ы 2026-09-05), не «писался по
+описанию задачи»: каталог анонимен (`200` без токена, `404 NOT_FOUND` на
+неизвестный товар), `storeId` и `id` товара — uuid. Корзина и заказы требуют
+Bearer (`401`); под токеном схемы тел не проверены, кроме отмеченных ✅ ниже
+(детали — в подпунктах после таблицы).
 
-| Метод | Путь |
-|---|---|
-| GET | `fashion/categories` |
-| GET | `fashion/stores/{storeId}/catalog` |
-| GET | `fashion/products/{id}` |
-| GET | `fashion/cart` |
-| POST | `fashion/cart/add` |
-| PUT | `fashion/cart/{variantId}` |
-| DELETE | `fashion/cart/{variantId}` |
-| POST | `fashion/orders` |
-| GET | `orders` |
-| GET | `orders/{orderId}` |
-| POST | `fashion/orders/{orderId}/cancel` |
-| POST | `fashion/stores/{storeId}/products` |
-| POST | `fashion/products/{id}/variants` |
-| GET | `fashion/stores/{storeId}/orders` |
-| PUT | `fashion/stores/{storeId}/orders/{orderId}/status` |
+| Метод | Путь | |
+|---|---|---|
+| GET | `fashion/categories` | ✅ анонимна, справочник без параметров |
+| GET | `fashion/stores/{storeId}/catalog` | ✅ анонимна, схема сверена |
+| GET | `fashion/products/{id}` | ✅ анонимна, `404` на неизвестный, `id` — uuid |
+| GET | `fashion/cart` | ⚠️ путь есть (`401`), под токеном не проверен |
+| POST | `fashion/cart/add` | ⚠️ путь есть (`401`), под токеном не проверен |
+| PUT | `fashion/cart/{variantId}` | ⚠️ путь есть (`401`), под токеном не проверен |
+| DELETE | `fashion/cart/{variantId}` | ⚠️ путь есть (`401`), под токеном не проверен |
+| POST | `fashion/orders` | ✅ своя схема подтверждена (issue #167, #221), ⚠️ тело под токеном не проверено |
+| GET | `orders` | ⚠️ под токеном не проверен (issue #148) |
+| GET | `orders/{orderId}` | ⚠️ под токеном не проверен |
+| POST | `fashion/orders/{orderId}/cancel` | ⚠️ путь есть (`401`), ответ не разбирается |
+| POST | `fashion/stores/{storeId}/products` | ⚠️ НЕ СВЕРЕНО живым запросом (issue #280) |
+| POST | `fashion/products/{id}/variants` | ⚠️ НЕ СВЕРЕНО живым запросом (issue #280) |
+| GET | `fashion/stores/{storeId}/orders` | ✅ путь и схема сверены живым `/v3/api-docs` 2026-09-19 (issue #187) |
+| PUT | `fashion/stores/{storeId}/orders/{orderId}/status` | ✅ путь сверен, ⚠️ тело (`Map<String, String>` без объявленной схемы) |
 
 **`fashion/stores/{storeId}/orders` (`GET`) и `.../status` (`PUT`) — бизнес-панель,
 заказы «Одежды» (issue #187)**. Оба пути и тело сняты живым `/v3/api-docs`
@@ -1113,15 +1118,22 @@ products` снят живыми curl'ами 2026-09-04 (заметка «⚠️ 
 
 ## PromotionsApi ⚠️
 
-`app/src/main/java/uz/mahalla/feature/promotions/data/PromotionsApi.kt`. Обе
-читающие ручки сняты живыми curl'ами 2026-09-04 (заметка «⚠️» относится к
-`POST` ниже, не к ним).
+`app/src/main/java/uz/mahalla/feature/promotions/data/PromotionsApi.kt`. Все три
+читающие ручки анонимны; `platform` и `places/{placeId}` сняты живыми curl'ами
+2026-09-04, `check` — issue #180 (заметка «⚠️» относится к `POST` ниже, не к ним).
 
 | Метод | Путь |
 |---|---|
 | GET | `promotions/platform` |
 | GET | `promotions/places/{placeId}` |
+| GET | `promotions/check` |
 | POST | `promotions/places/{placeId}` |
+
+**`GET promotions/check`** (issue #180) — проверка промокода в чекауте
+«Одежды» (`FashionCheckoutViewModel`): `code`, `placeId`, `orderAmount`
+обязательны query-параметрами, ответ — `CheckResponse` (`valid`,
+`discountAmount`, `finalAmount`, `promoCode`). Валидный код уходит в
+`FashionPlaceOrderRequestDto.promoCode` (см. раздел `FashionApi`).
 
 **`POST places/{placeId}`** (issue #252, владелец заводит акцию) — тело
 `CreatePromotionRequest` не сверено живым запросом (нужен Bearer владельца
