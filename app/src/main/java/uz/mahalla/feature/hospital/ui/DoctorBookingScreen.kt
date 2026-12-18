@@ -1,6 +1,5 @@
 package uz.mahalla.feature.hospital.ui
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -30,6 +29,7 @@ import uz.mahalla.core.format.DateTimeFormatters
 import uz.mahalla.core.format.MoneyFormatter
 import uz.mahalla.core.ui.components.ButtonState
 import uz.mahalla.core.ui.components.CardSkeleton
+import uz.mahalla.core.ui.components.DateChipsRow
 import uz.mahalla.core.ui.components.EmptyState
 import uz.mahalla.core.ui.components.MahallaButton
 import uz.mahalla.core.ui.components.MahallaCard
@@ -50,7 +50,6 @@ import uz.mahalla.feature.hospital.domain.DoctorSlot
 import uz.mahalla.ui.theme.LocalMahallaColors
 import uz.mahalla.ui.theme.Spacing
 import uz.mahalla.ui.theme.TabularNums
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -125,7 +124,11 @@ fun DoctorBookingContent(
 
             if (state.draft.doctorId != null) {
                 SectionHeader(title = stringResource(R.string.booking_date_title))
-                DatesRow(state = state, onEvent = onEvent)
+                DateChipsRow(
+                    dates = state.dates,
+                    selected = state.draft.date,
+                    onSelect = { onEvent(DoctorBookingEvent.DateSelected(it)) },
+                )
 
                 SectionHeader(title = stringResource(R.string.doctor_booking_time_title))
                 SlotsBlock(state = state, onEvent = onEvent)
@@ -193,55 +196,6 @@ private fun Doctor.priceNote(): String? = consultationPriceSum.takeIf { it > 0 }
         R.string.doctor_booking_price,
         MoneyFormatter.withCurrency(price, stringResource(R.string.currency_uzs)),
     )
-}
-
-@Composable
-private fun DatesRow(
-    state: DoctorBookingState,
-    onEvent: (DoctorBookingEvent) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .horizontalScroll(rememberScrollState())
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.item),
-    ) {
-        state.dates.forEachIndexed { index, date ->
-            MahallaFilterChip(
-                label = dateLabel(date = date, index = index),
-                selected = date == state.draft.date,
-                onClick = { onEvent(DoctorBookingEvent.DateSelected(date)) },
-            )
-        }
-    }
-}
-
-/**
- * Подпись дня: «Сегодня», «Завтра», дальше — «чт, 10.09».
- *
- * День недели берётся из ресурсов, а не из `DayOfWeek.getDisplayName`: там имя
- * зависит от локали устройства, а язык приложение выбирает своё (эпик 1.5).
- */
-@Composable
-private fun dateLabel(date: LocalDate, index: Int): String = when (index) {
-    0 -> stringResource(R.string.booking_date_today)
-    1 -> stringResource(R.string.booking_date_tomorrow)
-    else -> stringResource(
-        R.string.booking_date_weekday,
-        stringResource(date.dayOfWeek.labelRes()),
-        DateTimeFormatters.dayMonth(date),
-    )
-}
-
-private fun DayOfWeek.labelRes(): Int = when (this) {
-    DayOfWeek.MONDAY -> R.string.weekday_short_mon
-    DayOfWeek.TUESDAY -> R.string.weekday_short_tue
-    DayOfWeek.WEDNESDAY -> R.string.weekday_short_wed
-    DayOfWeek.THURSDAY -> R.string.weekday_short_thu
-    DayOfWeek.FRIDAY -> R.string.weekday_short_fri
-    DayOfWeek.SATURDAY -> R.string.weekday_short_sat
-    DayOfWeek.SUNDAY -> R.string.weekday_short_sun
 }
 
 /** Свободные слоты врача на выбранный день (issue #181). */

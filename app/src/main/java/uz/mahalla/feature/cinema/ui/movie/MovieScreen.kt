@@ -2,7 +2,6 @@ package uz.mahalla.feature.cinema.ui.movie
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,13 +36,13 @@ import uz.mahalla.core.format.DateTimeFormatters
 import uz.mahalla.core.format.MoneyFormatter
 import uz.mahalla.core.ui.components.ButtonState
 import uz.mahalla.core.ui.components.CardSkeleton
+import uz.mahalla.core.ui.components.DateChipsRow
 import uz.mahalla.core.ui.components.EmptyState
 import uz.mahalla.core.ui.components.MahallaBadge
 import uz.mahalla.core.ui.components.MahallaBottomSheet
 import uz.mahalla.core.ui.components.MahallaButton
 import uz.mahalla.core.ui.components.MahallaButtonVariant
 import uz.mahalla.core.ui.components.MahallaCard
-import uz.mahalla.core.ui.components.MahallaFilterChip
 import uz.mahalla.core.ui.components.MahallaTextField
 import uz.mahalla.core.ui.components.MahallaTopBar
 import uz.mahalla.core.ui.components.SectionHeader
@@ -65,7 +63,6 @@ import uz.mahalla.feature.cinema.ui.tone
 import uz.mahalla.ui.theme.LocalMahallaColors
 import uz.mahalla.ui.theme.Spacing
 import uz.mahalla.ui.theme.TabularNums
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -144,7 +141,11 @@ fun MovieContent(
             MovieBlock(state = state, onEvent = onEvent)
 
             SectionHeader(title = stringResource(R.string.booking_date_title))
-            DatesRow(state = state, onEvent = onEvent)
+            DateChipsRow(
+                dates = state.dates,
+                selected = state.selectedDate,
+                onSelect = { onEvent(MovieEvent.DateSelected(it)) },
+            )
 
             SectionHeader(title = stringResource(R.string.cinema_sessions_title))
             SessionsBlock(state = state, onEvent = onEvent)
@@ -227,54 +228,6 @@ private fun MovieBlock(
             }
         }
     }
-}
-
-@Composable
-private fun DatesRow(
-    state: MovieState,
-    onEvent: (MovieEvent) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .horizontalScroll(rememberScrollState())
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.item),
-    ) {
-        state.dates.forEachIndexed { index, date ->
-            MahallaFilterChip(
-                label = dateLabel(date = date, index = index),
-                selected = date == state.selectedDate,
-                onClick = { onEvent(MovieEvent.DateSelected(date)) },
-            )
-        }
-    }
-}
-
-/**
- * Подпись дня: «Сегодня», «Завтра», дальше — «чт, 10.09». День недели берётся
- * из ресурсов, а не из `DayOfWeek.getDisplayName`: там имя зависит от локали
- * устройства, а язык приложение выбирает своё (эпик 1.5).
- */
-@Composable
-private fun dateLabel(date: LocalDate, index: Int): String = when (index) {
-    0 -> stringResource(R.string.booking_date_today)
-    1 -> stringResource(R.string.booking_date_tomorrow)
-    else -> stringResource(
-        R.string.booking_date_weekday,
-        stringResource(date.dayOfWeek.labelRes()),
-        DateTimeFormatters.dayMonth(date),
-    )
-}
-
-private fun DayOfWeek.labelRes(): Int = when (this) {
-    DayOfWeek.MONDAY -> R.string.weekday_short_mon
-    DayOfWeek.TUESDAY -> R.string.weekday_short_tue
-    DayOfWeek.WEDNESDAY -> R.string.weekday_short_wed
-    DayOfWeek.THURSDAY -> R.string.weekday_short_thu
-    DayOfWeek.FRIDAY -> R.string.weekday_short_fri
-    DayOfWeek.SATURDAY -> R.string.weekday_short_sat
-    DayOfWeek.SUNDAY -> R.string.weekday_short_sun
 }
 
 @Composable

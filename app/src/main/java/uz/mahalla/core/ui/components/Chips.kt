@@ -27,10 +27,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import uz.mahalla.R
+import uz.mahalla.core.format.DateTimeFormatters
 import uz.mahalla.core.ui.preview.PreviewSurface
 import uz.mahalla.core.ui.preview.ThemeLanguagePreviews
+import uz.mahalla.core.ui.text.shortLabelRes
 import uz.mahalla.ui.theme.LocalMahallaColors
 import uz.mahalla.ui.theme.Spacing
+import java.time.LocalDate
 
 @Immutable
 data class FilterChipUi(
@@ -141,6 +144,55 @@ fun MahallaFilterRow(
 }
 
 /**
+ * Ряд чипов выбора дня: «Сегодня», «Завтра», дальше — «чт, 10.09» (issue #451).
+ * Был скопирован почти дословно в запись на время, запись к врачу, сеанс в
+ * кино и профиль мастера — теперь один компонент на все четыре экрана.
+ */
+@Composable
+fun DateChipsRow(
+    dates: List<LocalDate>,
+    selected: LocalDate?,
+    onSelect: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .horizontalScroll(rememberScrollState())
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.item),
+    ) {
+        dates.forEachIndexed { index, date ->
+            MahallaFilterChip(
+                label = dateChipLabel(date = date, index = index),
+                selected = date == selected,
+                onClick = { onSelect(date) },
+            )
+        }
+    }
+}
+
+/**
+ * Подпись дня: «Сегодня», «Завтра», дальше — «чт, 10.09».
+ *
+ * День недели берётся из ресурсов, а не из `DayOfWeek.getDisplayName`: там имя
+ * зависит от локали устройства, а язык приложение выбирает своё (эпик 1.5), и
+ * узбекский интерфейс на русском телефоне показывал бы русские дни.
+ *
+ * Порядковый номер, а не сравнение с «сегодня»: список дней собирает домен от
+ * одного и того же момента, и первый в нём — сегодняшний по построению.
+ */
+@Composable
+private fun dateChipLabel(date: LocalDate, index: Int): String = when (index) {
+    0 -> stringResource(R.string.booking_date_today)
+    1 -> stringResource(R.string.booking_date_tomorrow)
+    else -> stringResource(
+        R.string.booking_date_weekday,
+        stringResource(date.dayOfWeek.shortLabelRes()),
+        DateTimeFormatters.dayMonth(date),
+    )
+}
+
+/**
  * Некликабельный статус-бейдж (открыто/закрыто, статус заказа). Тон задаёт
  * пару цветов из палитры, текст обязателен — цветом смысл не передаём.
  */
@@ -193,5 +245,15 @@ private fun MahallaChipsPreview() {
             MahallaBadge(text = stringResource(R.string.place_closed_now), tone = MahallaTone.Neutral)
             MahallaBadge(text = stringResource(R.string.order_status_pending), tone = MahallaTone.Warning)
         }
+    }
+}
+
+@ThemeLanguagePreviews
+@Composable
+private fun DateChipsRowPreview() {
+    val start = LocalDate.of(2026, 9, 7)
+    val dates = (0 until 5).map { start.plusDays(it.toLong()) }
+    PreviewSurface {
+        DateChipsRow(dates = dates, selected = dates[2], onSelect = {})
     }
 }

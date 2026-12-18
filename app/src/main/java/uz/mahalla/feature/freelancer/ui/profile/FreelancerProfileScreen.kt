@@ -2,7 +2,6 @@ package uz.mahalla.feature.freelancer.ui.profile
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -35,6 +34,7 @@ import uz.mahalla.core.format.MoneyFormatter
 import uz.mahalla.core.format.TextJoiner
 import uz.mahalla.core.ui.components.ButtonState
 import uz.mahalla.core.ui.components.CardSkeleton
+import uz.mahalla.core.ui.components.DateChipsRow
 import uz.mahalla.core.ui.components.EmptyState
 import uz.mahalla.core.ui.components.MahallaBadge
 import uz.mahalla.core.ui.components.MahallaButton
@@ -61,7 +61,6 @@ import uz.mahalla.feature.freelancer.ui.catalog.rateText
 import uz.mahalla.ui.theme.LocalMahallaColors
 import uz.mahalla.ui.theme.Spacing
 import uz.mahalla.ui.theme.TabularNums
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 
@@ -143,7 +142,11 @@ fun FreelancerProfileContent(
 
             if (state.draft.serviceId != null) {
                 SectionHeader(title = stringResource(R.string.freelancer_when_title))
-                DatesRow(state = state, onEvent = onEvent)
+                DateChipsRow(
+                    dates = state.dates,
+                    selected = state.draft.date,
+                    onSelect = { onEvent(FreelancerProfileEvent.DateSelected(it)) },
+                )
                 TimesBlock(state = state, onEvent = onEvent)
 
                 SectionHeader(title = stringResource(R.string.freelancer_order_details_title))
@@ -313,55 +316,6 @@ internal fun BarberService.priceNote(): String? {
     }
     return listOfNotNull(price, duration).takeIf { it.isNotEmpty() }
         ?.let { TextJoiner.join(stringResource(R.string.text_joined_with_dot), it) }
-}
-
-@Composable
-private fun DatesRow(
-    state: FreelancerProfileState,
-    onEvent: (FreelancerProfileEvent) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .horizontalScroll(rememberScrollState())
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.item),
-    ) {
-        state.dates.forEachIndexed { index, date ->
-            MahallaFilterChip(
-                label = dateLabel(date = date, index = index),
-                selected = date == state.draft.date,
-                onClick = { onEvent(FreelancerProfileEvent.DateSelected(date)) },
-            )
-        }
-    }
-}
-
-/**
- * Подпись дня: «Сегодня», «Завтра», дальше — «чт, 10.09».
- *
- * День недели берётся из ресурсов, а не из `DayOfWeek.getDisplayName`: там имя
- * зависит от локали устройства, а язык приложение выбирает своё (эпик 1.5).
- */
-@Composable
-private fun dateLabel(date: LocalDate, index: Int): String = when (index) {
-    0 -> stringResource(R.string.booking_date_today)
-    1 -> stringResource(R.string.booking_date_tomorrow)
-    else -> stringResource(
-        R.string.booking_date_weekday,
-        stringResource(date.dayOfWeek.labelRes()),
-        DateTimeFormatters.dayMonth(date),
-    )
-}
-
-private fun DayOfWeek.labelRes(): Int = when (this) {
-    DayOfWeek.MONDAY -> R.string.weekday_short_mon
-    DayOfWeek.TUESDAY -> R.string.weekday_short_tue
-    DayOfWeek.WEDNESDAY -> R.string.weekday_short_wed
-    DayOfWeek.THURSDAY -> R.string.weekday_short_thu
-    DayOfWeek.FRIDAY -> R.string.weekday_short_fri
-    DayOfWeek.SATURDAY -> R.string.weekday_short_sat
-    DayOfWeek.SUNDAY -> R.string.weekday_short_sun
 }
 
 /**
