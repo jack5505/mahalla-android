@@ -631,7 +631,7 @@ PIN был локальным (Keystore, эпик 3.4), при этом `pin-cod
   имена самого бэкенда, но **не подтверждённые**. Записано в
   `docs/API-CONTRACT.md`, сверить, когда бэкенд начнёт слать пуши.
 
-Решение целиком — в [ADR 0009](docs/adr/0009-push-firebase-cloud-messaging.md).
+Решение целиком — в [ADR 0015](docs/adr/0015-push-firebase-cloud-messaging.md).
 
 **Грабли и решения.**
 

@@ -1009,7 +1009,7 @@ Retrofit, а не на `@RefreshClient`, где живёт остальная а
   поле `fcmToken` внутри `AuthDeviceInfo`, то есть тела `auth/send-otp`,
   `auth/verify-otp`, `auth/pin-login`, `auth/refresh`, `auth/telegram/*`.
   Ограничение поля — 500 символов. Токен из-за этого уезжает не сразу, а с
-  ближайшим продлением сессии (см. `PushTokenRegistrar`, ADR 0009);
+  ближайшим продлением сессии (см. `PushTokenRegistrar`, ADR 0015);
 - **серверных настроек уведомлений нет** — ни категорий, ни тихих часов.
   Настройки локальные, в DataStore;
 - **схемы payload'а FCM нет.** Клиент читает `data` по именам полей
